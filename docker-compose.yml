@@ -1,8 +1,34 @@
 services:
-  nosql-db:
+  leader:
     build: .
-    container_name: nosql-db
+    container_name: nosql-leader
     ports:
       - "8000:8000"
     volumes:
-      - ./data:/app/data
+      - ./data/leader:/app/data
+    environment:
+      - ROLE=leader
+      - FOLLOWERS=http://follower1:8000,http://follower2:8000
+      - REPLICATION_TOKEN=${REPLICATION_TOKEN}
+
+  follower1:
+    build: .
+    container_name: nosql-follower1
+    ports:
+      - "8001:8000"
+    volumes:
+      - ./data/follower1:/app/data
+    environment:
+      - ROLE=follower
+      - REPLICATION_TOKEN=${REPLICATION_TOKEN}
+
+  follower2:
+    build: .
+    container_name: nosql-follower2
+    ports:
+      - "8002:8000"
+    volumes:
+      - ./data/follower2:/app/data
+    environment:
+      - ROLE=follower
+      - REPLICATION_TOKEN=${REPLICATION_TOKEN}

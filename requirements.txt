@@ -2,3 +2,4 @@ BTrees
 fastapi
 uvicorn
 readerwriterlock
+requests
