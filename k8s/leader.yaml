@@ -1,0 +1,55 @@
+apiVersion: apps/v1
+kind: StatefulSet
+
+metadata:
+  name: leader
+
+spec:
+  serviceName: leader
+  replicas: 1
+
+  selector:
+    matchLabels:
+      app: nosql
+      role: leader
+
+  template:
+    metadata:
+      labels:
+        app: nosql
+        role: leader
+
+    spec:
+      containers:
+        - name: nosql
+          image: nosql-db:v1
+          imagePullPolicy: IfNotPresent
+
+          ports:
+            - containerPort: 8000
+
+          env:
+            - name: ROLE
+              value: leader
+
+            - name: REPLICATION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: replication-secret
+                  key: REPLICATION_TOKEN
+
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        resources:
+          requests:
+            storage: 1Gi

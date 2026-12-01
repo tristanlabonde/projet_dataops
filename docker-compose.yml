@@ -8,7 +8,6 @@ services:
       - ./data/leader:/app/data
     environment:
       - ROLE=leader
-      - FOLLOWERS=http://follower1:8000,http://follower2:8000
       - REPLICATION_TOKEN=${REPLICATION_TOKEN}
 
   follower1:
@@ -20,6 +19,7 @@ services:
       - ./data/follower1:/app/data
     environment:
       - ROLE=follower
+      - LEADER_URL=http://leader:8000
       - REPLICATION_TOKEN=${REPLICATION_TOKEN}
 
   follower2:
@@ -31,4 +31,5 @@ services:
       - ./data/follower2:/app/data
     environment:
       - ROLE=follower
+      - LEADER_URL=http://leader:8000
       - REPLICATION_TOKEN=${REPLICATION_TOKEN}

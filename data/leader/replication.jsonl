@@ -1,0 +1,2 @@
+{"seq": 1, "operation": "snapshot", "payload": {"documents": [{"id": 100, "nom": "Alice", "age": 24}], "indexes": ["id"]}}
+{"seq": 2, "operation": "create", "payload": {"id": 9002, "nom": "Alice", "age": 22}}
