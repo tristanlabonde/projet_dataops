@@ -24,12 +24,6 @@ if ($clusters -notcontains "nosql") {
     Run kind create cluster --name nosql --config k8s/cluster.yaml
 }
 
-# Construction et importation de l'image
-
-Run docker build -t nosql-db:v1 .
-
-Run kind load docker-image nosql-db:v1 --name nosql
-
 # Creation du secret si necessaire
 
 $secret = Kube get secret replication-secret --ignore-not-found -o name

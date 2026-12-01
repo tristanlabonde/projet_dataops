@@ -22,8 +22,8 @@ spec:
     spec:
       containers:
         - name: nosql
-          image: nosql-db:v1
-          imagePullPolicy: IfNotPresent
+          image: ghcr.io/tristanlabonde/projet_dataops:latest
+          imagePullPolicy: Always
 
           ports:
             - containerPort: 8000
