@@ -6,7 +6,7 @@ metadata:
   namespace: argocd
 
 spec:
-  project: default
+  project: nosql
 
   source:
     repoURL: https://github.com/tristanlabonde/projet_dataops.git
