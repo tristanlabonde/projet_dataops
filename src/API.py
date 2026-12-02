@@ -4,6 +4,7 @@ from contextlib import asynccontextmanager
 from secrets import compare_digest
 from threading import Thread, Event
 import socket
+from CRUD import search
 
 from fastapi import FastAPI, HTTPException, Header, Query, Body, Path
 from fastapi.responses import JSONResponse
@@ -490,75 +491,24 @@ def add_index(
 
 # Recherche indexée
 
-@app.get(
-    "/search",
-    tags=["Index"],
-    summary="Rechercher des documents via un index",
-    responses={
-        400: {"description": "Valeur JSON ou type invalide"},
-        404: {"description": "Index inexistant"}
-    }
-)
-def search(
-    champ: str = Query(
-        ...,
-        description="Nom du champ indexé",
-        examples=["age"]
-    ),
-    valeur: str = Query(
-        ...,
-        description="Valeur recherchée au format JSON",
-        openapi_examples={
-            "entier": {
-                "summary": "Nombre entier",
-                "value": "22"
-            },
-            "flottant": {
-                "summary": "Nombre flottant",
-                "value": "899.99"
-            },
-            "chaine": {
-                "summary": "Chaîne de caractères",
-                "value": '"Alice"'
-            }
-        }
-    )
+@app.get("/search", tags=["Index"])
+def search_documents(
+    champ: str,
+    valeur: str,
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0)
 ):
-    """
-    Recherche les documents correspondant exactement
-    à une valeur indexée.
+    try:
+        valeur_json = json.loads(valeur)
+    except json.JSONDecodeError:
+        valeur_json = valeur
 
-    Le champ doit préalablement posséder un index.
+    verifier_valeur(valeur_json)
 
-    Exemples :
-    - champ = age, valeur = 22
-    - champ = nom, valeur = "Alice"
-
-    Les chaînes de caractères doivent être entourées
-    de guillemets JSON.
-    """
     with lock.gen_rlock():
-        if champ not in indexes:
-            raise HTTPException(
-                status_code=404,
-                detail="Index inexistant"
-            )
+        documents = search(champ, valeur_json)
 
-        try:
-            valeur = json.loads(valeur)
-        except json.JSONDecodeError:
-            raise ValidationError(
-                "La valeur doit être au format JSON"
-            )
-
-        verifier_valeur(valeur)
-
-        try:
-            return read_index(champ, valeur)
-        except TypeError:
-            raise ValidationError(
-                "Type incompatible avec l'index"
-            )
+        return documents[offset:offset + limit]
 
 
 # Compactage

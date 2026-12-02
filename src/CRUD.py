@@ -53,6 +53,16 @@ def read(id):
 
     return resultat[0] if resultat else None
 
+def search(champ, valeur):
+    if champ in indexes:
+        return read_index(champ, valeur)
+
+    return [
+        document
+        for document in charger()
+        if champ in document and document[champ] == valeur
+    ]
+
 def update(id, modifications):
     if "_deleted" in modifications:
         return False

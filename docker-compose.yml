@@ -6,6 +6,7 @@ services:
       - "8000:8000"
     volumes:
       - ./data/leader:/app/data
+      - ./results:/app/results
     environment:
       - ROLE=leader
       - REPLICATION_TOKEN=${REPLICATION_TOKEN}
