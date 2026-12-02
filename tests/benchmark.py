@@ -1,4 +1,5 @@
 import argparse
+import json
 import time
 from pathlib import Path
 
@@ -6,7 +7,7 @@ from CRUD import read
 from Index import FICHIER, load_indexes, create_index, indexes
 
 
-RESULT_FILE = Path(__file__).resolve().parents[1] / "result.txt"
+RESULT_FILE = Path(__file__).resolve().parents[1] / "result.md"
 
 
 def benchmark(id, iterations):
@@ -35,6 +36,14 @@ def measure_bytes(id):
             total += len(fichier.readline())
 
     return total
+
+
+def format_bytes(size):
+    for unit in ["o", "Kio", "Mio", "Gio", "Tio"]:
+        if size < 1024 or unit == "Tio":
+            return f"{size:.2f} {unit}"
+
+        size /= 1024
 
 
 def main() -> int:
@@ -90,44 +99,82 @@ def main() -> int:
 
     # Vérification de la cohérence des résultats
     if document_with != document_without:
-        result = "Erreur : les deux lectures retournent des résultats différents."
+        status = "❌ Les deux lectures retournent des résultats différents."
         exit_code = 1
 
     elif document_with is None:
-        result = f"Aucun document trouvé avec l'identifiant {args.id}."
+        status = "❌ Aucun document trouvé."
         exit_code = 1
 
     else:
-        result = f"Document lu : {document_with}"
+        status = "✅ Les deux lectures retournent le même document."
         exit_code = 0
 
-    result += (
-        f"\nNombre de lectures par mode : {args.iterations}"
+    # Calcul des métriques
+    average_with = elapsed_with / args.iterations * 1000
+    average_without = elapsed_without / args.iterations * 1000
 
-        f"\n\n--- Sans index ---"
-        f"\nTemps total : {elapsed_without:.6f} secondes"
-        f"\nTemps moyen : {elapsed_without / args.iterations * 1000:.6f} ms"
-        f"\nOctets lus par lecture : {bytes_without}"
-        f"\nOctets lus au total : {bytes_without * args.iterations}"
-
-        f"\n\n--- Avec index ---"
-        f"\nTemps total : {elapsed_with:.6f} secondes"
-        f"\nTemps moyen : {elapsed_with / args.iterations * 1000:.6f} ms"
-        f"\nOctets lus par lecture : {bytes_with}"
-        f"\nOctets lus au total : {bytes_with * args.iterations}"
-
-        f"\n\n--- Comparaison ---"
-        f"\nAccélération : {elapsed_without / elapsed_with:.2f}x"
+    acceleration = (
+        f"{elapsed_without / elapsed_with:.2f}x"
+        if elapsed_with > 0 else "N/A"
     )
 
-    if bytes_without > 0:
-        reduction = (1 - bytes_with / bytes_without) * 100
+    reduction = (
+        f"{(1 - bytes_with / bytes_without) * 100:.2f}%"
+        if bytes_without > 0 else "N/A"
+    )
 
-        result += (
-            f"\nRéduction du volume lu : {reduction:.2f}%"
-        )
+    time_reduction = (
+        f"{(1 - elapsed_with / elapsed_without) * 100:.2f}%"
+        if elapsed_without > 0 else "N/A"
+    )
 
-    RESULT_FILE.write_text(result + "\n", encoding="utf-8")
+    # Génération du rapport Markdown
+        # Génération du rapport Markdown
+    fence = chr(96) * 3
+
+    result = f"""# Benchmark — Impact de l'indexation
+
+## 1. Configuration
+
+| Paramètre | Valeur |
+|---|---:|
+| Identifiant recherché | {args.id} |
+| Nombre de lectures par mode | {args.iterations} |
+| Taille du fichier | {format_bytes(FICHIER.stat().st_size)} |
+
+## 2. Résultats
+
+| Métrique | Sans index | Avec index |
+|---|---:|---:|
+| Temps total | {elapsed_without:.6f} s | {elapsed_with:.6f} s |
+| Temps moyen | {average_without:.6f} ms | {average_with:.6f} ms |
+| Octets lus par lecture | {bytes_without} | {bytes_with} |
+| Volume lu par lecture | {format_bytes(bytes_without)} | {format_bytes(bytes_with)} |
+| Volume total lu | {format_bytes(bytes_without * args.iterations)} | {format_bytes(bytes_with * args.iterations)} |
+
+## 3. Gains de performances
+
+| Indicateur | Résultat |
+|---|---:|
+| Accélération | **{acceleration}** |
+| Réduction du temps de lecture | **{time_reduction}** |
+| Réduction du volume lu | **{reduction}** |
+
+## 4. Vérification de la cohérence
+
+{status}
+
+## 5. Document retrouvé
+
+{fence}json
+{json.dumps(document_with, indent=4, ensure_ascii=False)}
+{fence}
+"""
+
+    RESULT_FILE.write_text(result, encoding="utf-8")
+
+    print(f"Résultats disponibles dans : {RESULT_FILE}")
 
     return exit_code
 

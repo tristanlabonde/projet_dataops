@@ -192,20 +192,15 @@ def health():
 
 # CRUD
 
-@app.get(
-    "/documents",
-    tags=["Documents"],
-    summary="Lister les documents"
-)
-def get_documents():
-    """
-    Retourne tous les documents actifs de l'instance.
-
-    Les documents supprimés et les anciennes versions
-    ne sont pas retournés.
-    """
+@app.get("/documents", tags=["Documents"])
+def get_documents(
+    limit: int = Query(100, ge=1, le=1000),
+    offset: int = Query(0, ge=0)
+):
     with lock.gen_rlock():
-        return charger()
+        documents = charger()
+
+        return documents[offset:offset + limit]
 
 
 @app.get(
