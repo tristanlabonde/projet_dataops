@@ -1,0 +1,94 @@
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: followers-headless
+
+spec:
+  clusterIP: None
+
+  selector:
+    app: nosql
+    role: follower
+
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+
+apiVersion: v1
+kind: Service
+
+metadata:
+  name: followers
+
+spec:
+  selector:
+    app: nosql
+    role: follower
+
+  ports:
+    - port: 8000
+      targetPort: 8000
+
+---
+
+apiVersion: apps/v1
+kind: StatefulSet
+
+metadata:
+  name: follower
+
+spec:
+  serviceName: followers-headless
+  replicas: 2
+
+  selector:
+    matchLabels:
+      app: nosql
+      role: follower
+
+  template:
+    metadata:
+      labels:
+        app: nosql
+        role: follower
+
+    spec:
+      containers:
+        - name: nosql
+          image: ghcr.io/tristanlabonde/projet_dataops:latest
+          imagePullPolicy: Always
+
+          ports:
+            - containerPort: 8000
+
+          env:
+            - name: ROLE
+              value: follower
+
+            - name: LEADER_URL
+              value: http://leader:8000
+
+            - name: REPLICATION_TOKEN
+              valueFrom:
+                secretKeyRef:
+                  name: replication-secret
+                  key: REPLICATION_TOKEN
+
+          volumeMounts:
+            - name: data
+              mountPath: /app/data
+
+  volumeClaimTemplates:
+    - metadata:
+        name: data
+
+      spec:
+        accessModes:
+          - ReadWriteOnce
+
+        resources:
+          requests:
+            storage: 1Gi

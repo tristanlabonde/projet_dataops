@@ -1,55 +1,46 @@
 import json
-from Index import refresh_indexes, indexes, read_index
-from pathlib import Path
+from Index import (
+    FICHIER,
+    refresh_indexes,
+    indexes,
+    read_index,
+    insert_into_indexes,
+    remove_from_indexes,
+    get_position,
+    latest_documents
+)
 
+def charger():
+    return [
+        document
+        for document, position in latest_documents().values()
+    ]
 
-ROOT_DIR = Path(__file__).resolve().parents[1]
-PARTITIONS_DIR = ROOT_DIR / "data" / "partitions"
-PARTITION_SIZE = 100
+def sauvegarder(documents):
+    temporaire = FICHIER.with_suffix(".tmp")
 
+    with open(temporaire, "w", encoding="utf-8") as fichier:
+        for document in documents:
+            fichier.write(json.dumps(document) + "\n")
 
-def partition_path(document_id):
-    start = ((document_id - 1) // PARTITION_SIZE) * PARTITION_SIZE + 1
-    end = start + PARTITION_SIZE - 1
-    return PARTITIONS_DIR / f"documents_{start:04d}_{end:04d}.json"
-
-
-def _charger(fichier):
-    try:
-        with fichier.open(encoding="utf-8") as file:
-            return json.load(file)
-    except FileNotFoundError:
-        return []
-
-
-def charger(document_id=None):
-    if document_id is not None:
-        return _charger(partition_path(document_id))
-
-    documents = []
-    for fichier in sorted(PARTITIONS_DIR.glob("documents_*.json")):
-        documents.extend(_charger(fichier))
-    return documents
-
-
-def sauvegarder(documents, fichier):
-    fichier.parent.mkdir(parents=True, exist_ok=True)
-    with fichier.open("w", encoding="utf-8") as file:
-        json.dump(documents, file, ensure_ascii=False, indent=2)
-        file.write("\n")
-
+    temporaire.replace(FICHIER)
 
     refresh_indexes()
 
+def compact():
+    documents = charger()
+
+    sauvegarder(documents)
+
 def create(document):
-    documents = charger(document["id"])
+    if "_deleted" in document:
+        return False
+    if read(document["id"]) is not None:
+        return False
 
-    for doc in documents:
-        if doc["id"] == document["id"]:
-            return False
+    position = append_document(document)
 
-    documents.append(document)
-    sauvegarder(documents, partition_path(document["id"]))
+    insert_into_indexes(document, position)
 
     return True
 
@@ -58,27 +49,75 @@ def read(id):
         resultats = read_index("id", id)
         return resultats[0] if resultats else None
 
-    for document in charger(id):
-        if document["id"] == id:
-            return document
-    return None
+    resultat = latest_documents().get(id)
+
+    return resultat[0] if resultat else None
+
+def search(champ, valeur):
+    if champ in indexes:
+        return read_index(champ, valeur)
+
+    return [
+        document
+        for document in charger()
+        if champ in document and document[champ] == valeur
+    ]
 
 
 def update(id, modifications):
-    documents = charger(id)
-    for document in documents:
-        if document["id"] == id:
-            document.update(modifications)
-            sauvegarder(documents, partition_path(id))
-            return True
-    return False
+    if "_deleted" in modifications:
+        return False
+    document = read(id)
 
+    if document is None:
+        return False
+
+    if "id" in modifications and modifications["id"] != id:
+        return False
+
+    ancienne_position = get_position(id)
+
+    if ancienne_position is None:
+        return False
+
+    nouveau_document = document.copy()
+    nouveau_document.update(modifications)
+
+    nouvelle_position = append_document(nouveau_document)
+
+    remove_from_indexes(document, ancienne_position)
+
+    insert_into_indexes(nouveau_document, nouvelle_position)
+
+    return True
 
 def delete(id):
-    documents = charger(id)
-    for document in documents:
-        if document["id"] == id:
-            documents.remove(document)
-            sauvegarder(documents, partition_path(id))
-            return True
-    return False
+    document = read(id)
+
+    if document is None:
+        return False
+
+    position = get_position(id)
+
+    if position is None:
+        return False
+
+    append_document({
+        "id": id,
+        "_deleted": True
+    })
+
+    remove_from_indexes(document, position)
+
+    return True
+
+
+def append_document(document):
+    with open(FICHIER, "ab") as fichier:
+        position = fichier.tell()
+
+        ligne = json.dumps(document) + "\n"
+
+        fichier.write(ligne.encode("utf-8"))
+
+    return position

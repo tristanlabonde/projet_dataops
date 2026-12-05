@@ -1,0 +1,12 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - leader-service.yaml
+  - leader.yaml
+  - followers.yaml
+  - gateway.yaml
+
+images:
+  - name: ghcr.io/tristanlabonde/projet_dataops
+    newTag: "aeacc150a6fb2c3dc6f50c44398f1388b7f0af23"

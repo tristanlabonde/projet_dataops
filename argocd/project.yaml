@@ -1,0 +1,16 @@
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+
+metadata:
+  name: nosql
+  namespace: argocd
+
+spec:
+  description: Projet NoSQL DataOps
+
+  sourceRepos:
+    - https://github.com/tristanlabonde/projet_dataops.git
+
+  destinations:
+    - namespace: default
+      server: https://kubernetes.default.svc
