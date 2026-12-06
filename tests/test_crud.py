@@ -87,6 +87,17 @@ def test_read_without_index():
     }
 
 
+def test_documents_are_written_to_id_partitions():
+    CRUD.create({"id": 1, "nom": "Alice"})
+    CRUD.create({"id": 101, "nom": "Bob"})
+
+    assert (CRUD.PARTITION_DIR / "documents_0001_0100.jsonl").is_file()
+    assert (CRUD.PARTITION_DIR / "documents_0101_0200.jsonl").is_file()
+
+    assert CRUD.update(101, {"nom": "Robert"}) is True
+    assert CRUD.read(101) == {"id": 101, "nom": "Robert"}
+
+
 def test_compact(database):
     CRUD.create({"id": 1, "age": 22})
     CRUD.update(1, {"age": 25})
@@ -94,13 +105,18 @@ def test_compact(database):
     CRUD.create({"id": 2})
     CRUD.delete(2)
 
-    fichier = database / "documents.jsonl"
-
-    taille_avant = fichier.stat().st_size
+    partition_dir = database / "partitions"
+    taille_avant = sum(
+        fichier.stat().st_size
+        for fichier in partition_dir.glob("documents_*.jsonl")
+    )
 
     CRUD.compact()
 
-    taille_apres = fichier.stat().st_size
+    taille_apres = sum(
+        fichier.stat().st_size
+        for fichier in partition_dir.glob("documents_*.jsonl")
+    )
 
     assert taille_apres < taille_avant
     assert CRUD.charger() == [{"id": 1, "age": 25}]

@@ -15,6 +15,18 @@ def test_create_index():
     ]
 
 
+def test_index_locations_are_relative_to_partition_dir():
+    CRUD.create({"id": 1, "age": 22})
+
+    location = Index.get_location(1)
+
+    assert not location[0].is_absolute()
+    assert (Index.PARTITION_DIR / location[0]).is_file()
+    assert Index.read_index("id", 1) == [
+        {"id": 1, "age": 22}
+    ]
+
+
 def test_multiple_documents_same_value():
     CRUD.create({"id": 1, "age": 22})
     CRUD.create({"id": 2, "age": 22})
@@ -112,7 +124,7 @@ def test_index_compaction():
     for age in range(23, 100):
         CRUD.update(1, {"age": age})
 
-    fichier = Index.DOSSIER_INDEX / "age.pkl"
+    fichier = Index.INDEX_DIR / "age.pkl"
 
     taille_avant = fichier.stat().st_size
 

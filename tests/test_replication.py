@@ -102,15 +102,21 @@ def test_duplicate_operation(database):
     Synchronization.appliquer_operation(snapshot)
     Synchronization.appliquer_operation(operation)
 
-    fichier = database / "documents.jsonl"
-
-    contenu_avant = fichier.read_bytes()
+    partition_dir = database / "partitions"
+    contenu_avant = {
+        fichier.name: fichier.read_bytes()
+        for fichier in partition_dir.glob("documents_*.jsonl")
+    }
 
     # Application de la même opération une deuxième fois
 
     Synchronization.appliquer_operation(operation)
 
-    assert fichier.read_bytes() == contenu_avant
+    contenu_apres = {
+        fichier.name: fichier.read_bytes()
+        for fichier in partition_dir.glob("documents_*.jsonl")
+    }
+    assert contenu_apres == contenu_avant
     assert Replication.get_last_seq() == 2
 
 
