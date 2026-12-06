@@ -1,25 +1,3 @@
-# projet_dataops
-
-## Partitionnement et benchmark
-
-La table est répartie selon le champ `id`, par plages de 100 identifiants
-(par exemple `1–100`, `101–200`). Une recherche `read(id)` calcule la plage et
-ne lit que le fichier correspondant. Ce choix convient aux identifiants
-numériques et rend les plages faciles à inspecter. Une requête sans filtre
-d'identifiant doit parcourir toutes les partitions : elle ne bénéficie pas de
-l'élagage des partitions.
-
-Depuis la racine du projet, lancez la comparaison avec :
-
-```bash
-PYTHONPATH=src python3 test/benchmark.py --id 1000 --iterations 1000
-```
-
-La base de test contient 1 000 documents avec des identifiants uniques. Par
-défaut, le benchmark cherche le document 1000, en fin de fichier, pour mesurer
-une recherche complète. Il écrit le résultat et les mesures dans `result.txt`
-à la racine du projet sans modifier `documents.json`.
-
 # NoSQL Database
 
 Base de données NoSQL orientée document développée en Python
@@ -189,7 +167,7 @@ http://localhost:8000/docs
 Exécuter les tests fonctionnels du moteur de stockage :
 
 ```bash
-docker compose run --rm nosql-db python src/main.py
+docker compose run --rm leader sh -c 'cd src && python main.py'
 ```
 
 Les tests utilisent un dossier temporaire et ne modifient
@@ -206,11 +184,13 @@ docker compose stop
 Comparer les performances de lecture avec et sans index :
 
 ```bash
-docker compose run --rm nosql-db \
-    sh -c 'python src/benchmark.py --id 1000 --iterations 1000 && cat result.txt'
+docker compose run --rm leader \
+    sh -c 'cd src && python benchmark.py --champ id --valeur 14101 --iterations 1000'
 ```
 
-L'identifiant recherché doit exister dans la base.
+L'identifiant `14101` existe dans les données locales actuelles du Leader.
+Remplacez-le par un identifiant présent si les données ont changé.
+Le rapport est enregistré dans `results/`.
 
 Le benchmark mesure :
 
@@ -229,8 +209,8 @@ docker compose up -d
 
 Les données sont conservées dans le dossier `data/` :
 
-- `documents.jsonl` : documents et historique des modifications.
-- `indexes/` : BTree et journaux de modifications.
+- `leader/partitions/` : documents du Leader, répartis par plages d'identifiants.
+- `leader/indexes/` : index BTree du Leader.
+- `follower1/` et `follower2/` : mêmes dossiers de stockage pour les Followers.
 
-Les données sont conservées après l'arrêt, la suppression
-ou le redémarrage du conteneur.
+Les données sont conservées après l'arrêt ou le redémarrage du conteneur.
