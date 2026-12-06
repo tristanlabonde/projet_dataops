@@ -1,73 +1,69 @@
 import json
 import pickle
-from pathlib import Path
 from BTrees.OOBTree import OOBTree
+from PartitionCommon import DATA_DIR, PARTITION_DIR
 
-ROOT_DIR = Path(__file__).resolve().parent.parent
-DATA_DIR = ROOT_DIR / "data"
-
-FICHIER = DATA_DIR / "documents.jsonl"
-DOSSIER_INDEX = DATA_DIR / "indexes"
+INDEX_DIR = DATA_DIR / "indexes"
 
 indexes = {}
 
 DATA_DIR.mkdir(parents=True, exist_ok=True)
-DOSSIER_INDEX.mkdir(parents=True, exist_ok=True)
+INDEX_DIR.mkdir(parents=True, exist_ok=True)
 
-def save_index(champ):
-    DOSSIER_INDEX.mkdir(exist_ok=True)
+def save_index(field):
+    INDEX_DIR.mkdir(exist_ok=True)
 
-    chemin = DOSSIER_INDEX / f"{champ}.pkl"
-    temporaire = chemin.with_suffix(".tmp")
+    path = INDEX_DIR / f"{field}.pkl"
+    tmp = path.with_suffix(".tmp")
 
-    with open(temporaire, "wb") as fichier:
-        pickle.dump(indexes[champ], fichier)
+    with open(tmp, "wb") as file:
+        pickle.dump(indexes[field], file)
 
-    temporaire.replace(chemin)
+    tmp.replace(path)
 
 def compact_indexes():
-    for champ in indexes:
-        save_index(champ)
+    for field in indexes:
+        save_index(field)
 
 def load_indexes():
-    DOSSIER_INDEX.mkdir(exist_ok=True)
+    INDEX_DIR.mkdir(exist_ok=True)
 
     indexes.clear()
 
-    for chemin in DOSSIER_INDEX.glob("*.pkl"):
-        with open(chemin, "rb") as fichier:
-            taille = chemin.stat().st_size
+    for path in INDEX_DIR.glob("*.pkl"):
+        with open(path, "rb") as file:
+            taille = path.stat().st_size
 
-            tree = pickle.load(fichier)
+            tree = pickle.load(file)
 
-            while fichier.tell() < taille:
-                operation, cle, position = pickle.load(fichier)
+            while file.tell() < taille:
+                operation, key, location = pickle.load(file)
 
                 apply_index_change(
-                    tree, operation, cle, position
+                    tree, operation, key, location
                 )
 
-            indexes[chemin.stem] = tree
+            indexes[path.stem] = tree
 
-def append_index_change(champ, operation, cle, position):
-    with open(DOSSIER_INDEX / f"{champ}.pkl", "ab") as fichier:
-        pickle.dump((operation, cle, position), fichier)
+def append_index_change(field, operation, key, location):
+    with open(INDEX_DIR / f"{field}.pkl", "ab") as file:
+        pickle.dump((operation, key, location), file)
 
-def apply_index_change(tree, operation, cle, position):
+def apply_index_change(tree, operation, key, location):
     if operation == "insert":
-        if cle not in tree:
-            tree[cle] = []
+        if key not in tree:
+            tree[key] = []
 
-        if position not in tree[cle]:
-            tree[cle].append(position)
+        if location not in tree[key]:
+            tree[key].append(location)
             return True
 
     elif operation == "remove":
-        if cle in tree and position in tree[cle]:
-            tree[cle].remove(position)
+        if key in tree and location in tree[key]:
+            tree[key].remove(location)
 
-            if not tree[cle]:
-                del tree[cle]
+            if not tree[key]:
+                del tree[key]
 
             return True
 
@@ -76,94 +72,99 @@ def apply_index_change(tree, operation, cle, position):
 
     return False
 
-def create_index(champ):
+def create_index(field):
     tree = OOBTree()
 
-    for document, position in latest_documents().values():
-        if champ in document:
-            cle = document[champ]
+    for document, location in latest_documents().values():
+        if field in document:
+            key = document[field]
 
-            if cle not in tree:
-                tree[cle] = []
+            if key not in tree:
+                tree[key] = []
 
-            tree[cle].append(position)
+            tree[key].append(location)
 
-    indexes[champ] = tree
-    save_index(champ)
+    indexes[field] = tree
+    save_index(field)
 
     return tree
 
-def read_index(champ, valeur):
-    index = indexes[champ]
+def read_index(field, value):
+    index = indexes[field]
 
-    positions = index.get(valeur, [])
+    locations = index.get(value, [])
     documents = []
 
-    with open(FICHIER, "rb") as fichier:
-        for position in positions:
-            fichier.seek(position)
+    for file_path, position in locations:
+        with open(PARTITION_DIR / file_path, "rb") as file:
+            file.seek(position)
 
-            ligne = fichier.readline()
+            line = file.readline()
 
-            documents.append(json.loads(ligne))
+            documents.append(json.loads(line))
 
     return documents
 
-def insert_into_indexes(document, position):
-    for champ, tree in indexes.items():
-        if champ not in document:
+def insert_into_indexes(document, location):
+    for field, tree in indexes.items():
+        if field not in document:
             continue
 
-        cle = document[champ]
+        key = document[field]
 
-        if apply_index_change(tree, "insert", cle, position):
-            append_index_change(champ, "insert", cle, position)
+        if apply_index_change(tree, "insert", key, location):
+            append_index_change(field, "insert", key, location)
 
 def refresh_indexes():
-    for champ in list(indexes.keys()):
-        create_index(champ)
+    for field in list(indexes.keys()):
+        create_index(field)
 
-def remove_from_indexes(document, position):
-    for champ, tree in indexes.items():
-        if champ not in document:
+def remove_from_indexes(document, location):
+    for field, tree in indexes.items():
+        if field not in document:
             continue
 
-        cle = document[champ]
+        key = document[field]
 
-        if apply_index_change(tree, "remove", cle, position):
-            append_index_change(champ, "remove", cle, position)
+        if apply_index_change(tree, "remove", key, location):
+            append_index_change(field, "remove", key, location)
 
-def get_position(id):
+def get_location(id):
     if "id" in indexes:
-        positions = indexes["id"].get(id, [])
-        return positions[0] if positions else None
+        locations = indexes["id"].get(id, [])
+        return locations[0] if locations else None
 
-    resultat = latest_documents().get(id)
+    result = latest_documents().get(id)
 
-    return resultat[1] if resultat else None
+    return result[1] if result else None
 
 def latest_documents():
     documents = {}
 
-    if not FICHIER.exists():
+    if not PARTITION_DIR.is_dir():
         return documents
 
-    with open(FICHIER, "rb") as fichier:
-        while True:
-            position = fichier.tell()
-            ligne = fichier.readline()
+    for file_path in PARTITION_DIR.glob("documents_*.jsonl"):
+        with open(file_path, "rb") as file:
+            while True:
+                position = file.tell()
+                line = file.readline()
 
-            if not ligne:
-                break
+                if not line:
+                    break
 
-            if not ligne.strip():
-                continue
+                if not line.strip():
+                    continue
 
-            document = json.loads(ligne)
+                document = json.loads(line)
 
-            if document.get("_deleted") is True:
-                documents.pop(document["id"], None)
-            else:
-                documents[document["id"]] = (document, position)
+                if document.get("_deleted") is True:
+                    documents.pop(document["id"], None)
+                else:
+                    relative_path = file_path.relative_to(PARTITION_DIR)
+                    documents[document["id"]] = (
+                        document,
+                        (relative_path, position)
+                    )
 
     return documents

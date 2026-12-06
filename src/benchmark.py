@@ -7,7 +7,8 @@ from datetime import datetime
 from pathlib import Path
 
 from CRUD import search
-from Index import FICHIER, load_indexes, indexes
+from Index import load_indexes, indexes
+from PartitionCommon import PARTITION_DIR
 
 
 RESULT_DIR = Path(__file__).resolve().parents[1] / "results"
@@ -20,6 +21,7 @@ def log(message):
 
 
 def benchmark(champ, valeur, iterations, mode):
+    """Mesure une recherche avec ou sans index dans le stockage partitionné."""
     documents = []
     elapsed = 0
 
@@ -46,16 +48,20 @@ def benchmark(champ, valeur, iterations, mode):
 
 
 def measure_bytes(champ, valeur):
+    """Estime les octets consultés par une recherche."""
     if champ not in indexes:
-        return FICHIER.stat().st_size
+        return sum(
+            file_path.stat().st_size
+            for file_path in PARTITION_DIR.glob("documents_*.jsonl")
+        )
 
-    positions = indexes[champ].get(valeur, [])
+    locations = indexes[champ].get(valeur, [])
     total = 0
 
-    with open(FICHIER, "rb") as fichier:
-        for position in positions:
-            fichier.seek(position)
-            total += len(fichier.readline())
+    for file_path, position in locations:
+        with open(PARTITION_DIR / file_path, "rb") as file:
+            file.seek(position)
+            total += len(file.readline())
 
     return total
 
@@ -88,8 +94,9 @@ def get_result_file(champ, valeur, iterations):
 
 
 def main() -> int:
+    """Compare les recherches avec et sans index et écrit un rapport."""
     parser = argparse.ArgumentParser(
-        description="Compare les recherches avec et sans index."
+        description="Compare les recherches partitionnées avec et sans index."
     )
 
     parser.add_argument(
@@ -131,7 +138,12 @@ def main() -> int:
     log(f"Champ recherché : {champ}")
     log(f"Valeur recherchée : {valeur}")
     log(f"Nombre d'itérations par mode : {args.iterations}")
-    log(f"Taille du fichier : {format_bytes(FICHIER.stat().st_size)}")
+
+    total_size = sum(
+        file_path.stat().st_size
+        for file_path in PARTITION_DIR.glob("documents_*.jsonl")
+    )
+    log(f"Taille des partitions : {format_bytes(total_size)}")
 
     # Chargement des index
     log("Chargement des index...")
@@ -226,7 +238,7 @@ def main() -> int:
 | Champ recherché | {champ} |
 | Valeur recherchée | {valeur} |
 | Nombre de recherches par mode | {args.iterations} |
-| Taille du fichier | {format_bytes(FICHIER.stat().st_size)} |
+| Taille totale des partitions | {format_bytes(total_size)} |
 
 ## 2. Résultats
 

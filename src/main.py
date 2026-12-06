@@ -3,6 +3,8 @@ from tempfile import TemporaryDirectory
 
 import CRUD
 import Index
+import PartitionCommon
+import Synchronization
 
 from CRUD import create, read, update, delete, compact
 from Index import (
@@ -16,13 +18,14 @@ from Index import (
 
 
 def main():
+    """Démontre les opérations CRUD sur des fichiers de partitions temporaires."""
 
     with TemporaryDirectory() as dossier:
-
-        # Utilisation d'une base de démonstration isolée
-        Index.FICHIER = Path(dossier) / "documents.jsonl"
-        Index.DOSSIER_INDEX = Path(dossier) / "indexes"
-        CRUD.FICHIER = Index.FICHIER
+        Index.PARTITION_DIR = Path(dossier) / "partitions"
+        CRUD.PARTITION_DIR = Index.PARTITION_DIR
+        PartitionCommon.PARTITION_DIR = Index.PARTITION_DIR
+        Index.INDEX_DIR = Path(dossier) / "indexes"
+        Synchronization.INDEX_DIR = Index.INDEX_DIR
 
         load_indexes()
 
@@ -36,6 +39,8 @@ def main():
 
         # Refus d'un identifiant existant
         assert create({"id": 1, "nom": "Autre"}) is False
+        assert create({"id": 101, "nom": "Emma", "age": 29})
+        assert read(101)["nom"] == "Emma"
 
         print("\n--- READ SANS INDEX ---")
 
@@ -89,9 +94,11 @@ def main():
 
         print("Documents actifs :", CRUD.charger())
 
-        print("\n--- CONTENU PHYSIQUE DU FICHIER ---")
+        print("\n--- CONTENU PHYSIQUE DES PARTITIONS ---")
 
-        print(Index.FICHIER.read_text(encoding="utf-8"))
+        for file_path in sorted(Index.PARTITION_DIR.glob("documents_*.jsonl")):
+            print(file_path.name)
+            print(file_path.read_text(encoding="utf-8"))
 
         print("\n--- LECTURE SANS INDEX ---")
 
@@ -130,14 +137,14 @@ def main():
 
         taille_avant = sum(
             fichier.stat().st_size
-            for fichier in Index.DOSSIER_INDEX.glob("*.pkl")
+            for fichier in Index.INDEX_DIR.glob("*.pkl")
         )
 
         compact_indexes()
 
         taille_apres = sum(
             fichier.stat().st_size
-            for fichier in Index.DOSSIER_INDEX.glob("*.pkl")
+            for fichier in Index.INDEX_DIR.glob("*.pkl")
         )
 
         print(f"Avant : {taille_avant} octets")
@@ -150,19 +157,27 @@ def main():
 
         print("\n--- COMPACTAGE DES DOCUMENTS ---")
 
-        taille_avant = Index.FICHIER.stat().st_size
+        taille_avant = sum(
+            file_path.stat().st_size
+            for file_path in Index.PARTITION_DIR.glob("documents_*.jsonl")
+        )
 
         compact()
 
-        taille_apres = Index.FICHIER.stat().st_size
+        taille_apres = sum(
+            file_path.stat().st_size
+            for file_path in Index.PARTITION_DIR.glob("documents_*.jsonl")
+        )
 
         print(f"Avant : {taille_avant} octets")
         print(f"Après : {taille_apres} octets")
 
-        print(Index.FICHIER.read_text(encoding="utf-8"))
+        for file_path in sorted(Index.PARTITION_DIR.glob("documents_*.jsonl")):
+            print(file_path.name)
+            print(file_path.read_text(encoding="utf-8"))
 
         assert taille_apres < taille_avant
-        assert len(CRUD.charger()) == 4
+        assert len(CRUD.charger()) == 5
 
         print("\n--- RECONSTRUCTION DES INDEX ---")
 
