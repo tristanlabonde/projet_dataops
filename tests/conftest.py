@@ -2,6 +2,7 @@ import pytest
 
 import CRUD
 import Index
+import PartitionCommon
 import Replication
 import Synchronization
 
@@ -10,25 +11,23 @@ import Synchronization
 def database(tmp_path, monkeypatch):
     data_dir = tmp_path / "data"
     indexes_dir = data_dir / "indexes"
-    documents_file = data_dir / "documents.jsonl"
+    partition_dir = data_dir / "partitions"
 
     leader_dir = tmp_path / "leader"
 
     indexes_dir.mkdir(parents=True)
     leader_dir.mkdir()
-    documents_file.touch()
 
     # Redirection des fichiers du moteur de stockage
 
-    monkeypatch.setattr(CRUD, "FICHIER", documents_file)
-
-    monkeypatch.setattr(Index, "FICHIER", documents_file)
-    monkeypatch.setattr(Index, "DATA_DIR", data_dir)
-    monkeypatch.setattr(Index, "DOSSIER_INDEX", indexes_dir)
+    monkeypatch.setattr(CRUD, "PARTITION_DIR", partition_dir)
+    monkeypatch.setattr(Index, "PARTITION_DIR", partition_dir)
+    monkeypatch.setattr(Index, "INDEX_DIR", indexes_dir)
+    monkeypatch.setattr(PartitionCommon, "PARTITION_DIR", partition_dir)
 
     monkeypatch.setattr(
         Synchronization,
-        "DOSSIER_INDEX",
+        "INDEX_DIR",
         indexes_dir
     )
 

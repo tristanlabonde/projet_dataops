@@ -20,13 +20,13 @@ from CRUD import (
 )
 
 from Index import (
-    FICHIER,
     load_indexes,
     create_index,
     indexes,
     read_index,
     compact_indexes
 )
+from PartitionCommon import PARTITION_DIR
 
 from Config import ROLE, IS_LEADER, REPLICATION_TOKEN
 
@@ -57,8 +57,7 @@ from Concurrency import lock
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    FICHIER.touch(exist_ok=True)
-
+    PARTITION_DIR.mkdir(parents=True, exist_ok=True)
     load_indexes()
 
     if "id" not in indexes:

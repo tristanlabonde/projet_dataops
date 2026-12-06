@@ -11,7 +11,7 @@ from CRUD import (
 )
 
 from Index import (
-    DOSSIER_INDEX,
+    INDEX_DIR,
     indexes,
     create_index
 )
@@ -60,7 +60,7 @@ def appliquer_snapshot(payload):
     for champ in champs:
         create_index(champ)
 
-    for chemin in DOSSIER_INDEX.glob("*.pkl"):
+    for chemin in INDEX_DIR.glob("*.pkl"):
         if chemin.stem not in champs:
             chemin.unlink()
 
