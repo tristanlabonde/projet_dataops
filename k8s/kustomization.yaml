@@ -9,4 +9,4 @@ resources:
 
 images:
   - name: ghcr.io/tristanlabonde/projet_dataops
-    newTag: "8d60a25537453418c221901ef6156445241c972e"
+    newTag: "369585991cbe646cad787ca648d733708856dd1d"
