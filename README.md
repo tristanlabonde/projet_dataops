@@ -214,3 +214,5 @@ Les données sont conservées dans le dossier `data/` :
 - `follower1/` et `follower2/` : mêmes dossiers de stockage pour les Followers.
 
 Les données sont conservées après l'arrêt ou le redémarrage du conteneur.
+
+VPS:  https://nosql-212-227-211-85.sslip.io/docs
