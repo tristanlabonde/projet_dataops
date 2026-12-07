@@ -198,9 +198,9 @@ def get_documents(
     offset: int = Query(0, ge=0)
 ):
     with lock.gen_rlock():
-        documents = charger()
+        ids = indexes["id"].keys()[offset:offset + limit]
 
-        return documents[offset:offset + limit]
+        return [read(id) for id in ids]
 
 
 @app.get(
